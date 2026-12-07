@@ -81,5 +81,5 @@ jobs:
 
       - name: Setup upterm session
         if: github.event.inputs.Technique == 'upterm'
-        uses: owenthereal/action-upterm@v1
+        uses: owenthereal/action-upterm@v2
 
