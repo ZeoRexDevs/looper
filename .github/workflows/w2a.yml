@@ -1,0 +1,179 @@
+name: N3XTG3N T2A CI
+run-name: T2Avif - ${{ inputs.ChapterRange }} @${{ inputs.QScale }} - ${{ inputs.Input_Webtoon || inputs.Input_Directory }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      Input_Webtoon:
+        description: "MDx Input (Predefined)"
+        required: false
+        type: choice
+        options:
+        - ""
+        - 30.Years.Since.The.Prologue.AsuraScans
+        - Childhood.Friend.of.the.Zenith.AsuraScans
+        - Damn.Reincarnation.AsuraScans
+        - Dukedoms.Legendary.Prodigy.AsuraScans
+        - I.Became.the.First.Prince.Legend.of.Swords.Song.AsuraScans
+        - I.Killed.an.Academy.Player.AsuraScans
+        - Infinite.Mage.AsuraScans
+        - Kidnapped.Dragons.AsuraScans
+        - Leveling.With.The.Gods.FlameScans
+        - My.Girlfriend.Returned.as.a.Dragon.AsuraScans
+        - My.Slain.Dragon.Bride.AsuraScans
+        - Nano.Machine.AsuraScans
+        - Noble.Lady.Reformation.Guide.AsuraScans
+        - Not-Sew-Wicked.Stepmom.MangaFire
+        - Omniscient.Readers.Viewpoint.AsuraScans
+        - Omniscient.Readers.Viewpoint.FlameScans
+        - Overgeared.AsuraScans
+        - Pick.Me.Up.Infinite.Gacha.AsuraScans
+        - Player.Who.Returned.10000.Years.Later.AsuraScans
+        - Rankers.Return.MangaFire
+        - Reformation.of.the.Deadbeat.Noble.AsuraScans
+        - Regressor.of.the.Fallen.family.AsuraScans
+        - Return.of.The.Frozen.Player.AsuraScans
+        - Return.of.the.Apocalypse.Class.Death.Knight.AsuraScans
+        - Return.of.the.Disaster.Class.Hero.AsuraScans
+        - Revenge.of.the.Sword.Clans.Hound.AsuraScans
+        - Sandmancer.of.the.Scorched.Desert.AsuraScans
+        - Solo.Leveling.Ragnarok.FlameScans
+        - Solo.Max.Level.Newbie.AsuraScans
+        - Solo.Necromancy.FlameScans
+        - Star.Embracing.Swordmaster.FlameScans
+        - Swordmasters.Youngest.Son.FlameScans
+        - Talent.Swallowing.Magician.AsuraScans
+        - The.Academys.Genius.Swordsman.FlameScans
+        - The.Archmages.Restaurant.AsuraScans
+        - The.Extras.Academy.Survival.Guide.AsuraScans
+        - The.Indomitable.Martial.King.FlameScans
+        - The.Knight.King.Who.Returned.with.a.God.AsuraScans
+        - The.Last.Adventurer.AsuraScans
+        - The.Max.Level.Players.100th.Regression.AsuraScans
+        - The.Novels.Extra.FlameScans
+        - The.Player.Hides.His.Past.AsuraScans
+        - The.Regressed.Youngest.Son.of.the.Duke.is.an.Assassin.FlameScans
+        - The.Reincarnated.Assassin.is.a.Genius.Swordsman.AsuraScans
+        - The.Third.Prince.of.the.Fallen.Kingdom.has.Regressed.FlameScans
+        - The.World.After.The.End.AsuraScans
+        - Trash.of.the.Counts.Family.AsuraScans
+        - Waiting.in.the.Wheat.Field.AsuraScans
+        default: ""
+      Input_Directory:
+        description: "Custom MDx Input Directory"
+        required: false
+        type: string
+      Output_Directory:
+        description: "MDx Output Dir (Optional)"
+        required: false
+        type: string
+      chWidth:
+        description: "Chapters Per Job"
+        required: false
+        type: choice
+        options: ["1", "2", "3", "4", "5", "7"]
+        default: "2"
+      ChapterRange:
+        description: "Brace/Seq Range of Chapters, latestN, or all"
+        required: true
+        type: string
+        default: "all"
+      QScale:
+        description: "AOMEnc QScale"
+        required: true
+        type: number
+        default: 42
+      Range:
+        description: "YUV Color Range (j=JPEG/Full, f=Full, l=Limited)"
+        required: true
+        type: choice
+        options: [j, f, l]
+        default: j
+      Denoise:
+        description: "Cleanup Mode (none | normal=near-lossless | waifu=2x-denoise-downscale)"
+        required: true
+        type: choice
+        options: ["none", "normal", "waifu"]
+        default: "none"
+      TilingThreshold:
+        description: "Tiling Threshold (512..1024)"
+        required: true
+        type: number
+        default: 768
+      SkipSmallPics:
+        description: "Skip Enlarging Small Pics (Manga mode)"
+        required: true
+        type: boolean
+        default: true
+      LongStrip:
+        description: "LongStrip Webtoon Mode (false = Manga)"
+        required: true
+        type: boolean
+        default: true
+
+env:
+  BaseScript_Hash: "16e4625f4c3f938f71563c39739d1b48"
+  RCLONE_CONFIG_HASH: ${{ secrets.RCLONE_CONFIG_HASH }}
+  GitToken: ${{ secrets.GH_TOKEN }}
+  Input_Directory: ${{ inputs.Input_Webtoon || inputs.Input_Directory }}
+
+jobs:
+  prepare:
+    name: MatrixGen | ${{ inputs.ChapterRange }}
+    runs-on: ubuntu-slim
+    env:
+      chWidth: ${{ inputs.chWidth }}
+      ChapterRange: ${{ inputs.ChapterRange }}
+    outputs:
+      matrix: ${{ steps.set-params.outputs.matrix }}
+      rev: ${{ steps.set-params.outputs.rev }}
+    steps:
+      - name: Create EncMatrix
+        id: set-params
+        run: |
+          rev=$(curl -sL "https://gist.github.com/rokibhasansagar/${BaseScript_Hash}/" \
+            | awk -F'/raw/' '/img2avif\.converter\.sh/ { split($2, a, "/"); print a[1]; exit }')
+          echo "rev=${rev}" >> "$GITHUB_OUTPUT"
+          echo "[i] Using Gist revision: ${rev}"
+
+          curl -sL "https://gist.github.com/rokibhasansagar/${BaseScript_Hash}/raw/${rev}/xRangeExpander.sh" -o xRangeExpander.sh
+          source ./xRangeExpander.sh
+          echo "[i] Generated Matrix: ${matrix}"
+
+  toon2avif:
+    name: Ch ${{ matrix.jobrange }} @Q${{ inputs.QScale }}
+    runs-on: ubuntu-26.04
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
+    env:
+      GIST_REV: ${{ needs.prepare.outputs.rev }}
+      jobrange: ${{ matrix.jobrange }}
+      QScale: ${{ inputs.QScale }}
+      Range: ${{ inputs.Range }}
+      Denoise: ${{ inputs.Denoise }}
+      TilingThreshold: ${{ inputs.TilingThreshold }}
+      SkipSmallPics: ${{ inputs.SkipSmallPics }}
+      LongStrip: ${{ inputs.LongStrip }}
+      Output_Directory: ${{ inputs.Output_Directory }}
+    steps:
+      - name: Workstation
+        run: |
+          base_url="https://gist.github.com/rokibhasansagar/${BaseScript_Hash}/raw/${GIST_REV}"
+
+          echo "::group::[i] Setup tools"
+          curl -sL "${base_url}/zToolSetup.sh" -o zToolSetup.sh
+          source ./zToolSetup.sh && rm -f ./zToolSetup.sh
+          echo "::endgroup::"
+
+          Output_Directory="${Output_Directory:-$Input_Directory}"
+          if [[ $Output_Directory =~ [[:space:]] ]]; then
+            Output_Directory=$(sed "s/[!?.~']//g; s/[[:space:]]/./g" <<<"$Output_Directory")
+          fi
+          export Output_Directory
+
+          mkdir -p ~/data && cd ~/data
+          curl -sL "${base_url}/img2avif.converter.sh" -o img2avif.converter.sh
+          bash ./img2avif.converter.sh
+
